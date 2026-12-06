@@ -533,6 +533,8 @@ function App() {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>(initialAnswers);
   const [destination, setDestination] = useState<Destination>(destinations[0]);
+  const [planningMode, setPlanningMode] = useState<"discover" | "custom">("discover");
+  const [customDestination, setCustomDestination] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState(0);
   const [error, setError] = useState("");
@@ -589,7 +591,19 @@ const loadingMessages = [
     }, 550);
 
     const timeout = window.setTimeout(() => {
-      setDestination(getDestination(answers));
+      const selectedDestination = planningMode === "custom" && customDestination.trim()
+        ? {
+            name: customDestination.trim(),
+            location: "Your chosen destination",
+            description: `A personalized ${answers.duration || "flexible"} trip to ${customDestination.trim()}, shaped around your travel style, budget, food preferences and experiences.`,
+            image: "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1400&q=85",
+            tags: [...answers.vibes, ...answers.experiences].slice(0, 4),
+            foods: answers.foods.length ? answers.foods.map((food) => `${food} options`) : ["Explore local cuisine", "Try popular cafés", "Discover regional specialities"],
+            places: ["Explore the main attractions", "Discover a local neighbourhood", "Visit a scenic or cultural highlight", "Keep time for a local favourite"],
+            experiences: answers.experiences.length ? answers.experiences : ["Explore local culture", "Try regional food", "Capture memorable moments"],
+          }
+        : getDestination(answers);
+      setDestination(selectedDestination);
       setIsLoading(false);
       setPage("results");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -599,11 +613,13 @@ const loadingMessages = [
       window.clearInterval(interval);
       window.clearTimeout(timeout);
     };
-  }, [isLoading, answers]);
+  }, [isLoading, answers, planningMode, customDestination]);
 
   const startPlanner = () => {
     setPage("planner");
     setStep(0);
+    setPlanningMode("discover");
+    setCustomDestination("");
     setError("");
     setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -661,6 +677,11 @@ const loadingMessages = [
   };
 
   const nextStep = () => {
+    if (step === questions.length - 1 && planningMode === "custom" && !customDestination.trim()) {
+      setError("Please enter the destination you want to visit.");
+      return;
+    }
+
     if (!isStepValid()) {
       setError(
         step === 3
@@ -1143,6 +1164,26 @@ const openTrips = async () => {
           </div>
 
           <section className="question-content" key={step}>
+            {step === 0 && (
+              <div className="custom-budget" style={{ marginBottom: "24px" }}>
+                <label>How would you like to plan?</label>
+                <div className="planner-actions" style={{ marginTop: "10px" }}>
+                  <button type="button" className={planningMode === "discover" ? "primary-btn" : "back-btn"} onClick={() => setPlanningMode("discover")}>
+                    Discover for me ✨
+                  </button>
+                  <button type="button" className={planningMode === "custom" ? "primary-btn" : "back-btn"} onClick={() => setPlanningMode("custom")}>
+                    I have a destination
+                  </button>
+                </div>
+                {planningMode === "custom" && (
+                  <div style={{ marginTop: "14px" }}>
+                    <label htmlFor="custom-destination-input">Where do you want to go?</label>
+                    <input id="custom-destination-input" type="text" placeholder="e.g. Goa, Jaipur, Ooty..." value={customDestination} onChange={(event) => setCustomDestination(event.target.value)} />
+                    <small>We'll build the trip outline around the destination you enter.</small>
+                  </div>
+                )}
+              </div>
+            )}
             <span className="eyebrow">LET'S PLAN YOUR ESCAPE</span>
             <h1>{questions[step].title}</h1>
             <p>{questions[step].subtitle}</p>
@@ -1331,6 +1372,7 @@ const openTrips = async () => {
               <span className="profile-icon">✦</span>
               <p>{getPersonalReason(answers, destination)}</p>
               <div className="highlight-list">
+                <span>✦ {planningMode === "custom" ? "Custom destination plan" : "Recommended destination"}</span>
                 <span>✦ {answers.duration || "Flexible"} trip</span>
                 <span>✦ {answers.companion || "Your own"} travel style</span>
                 <span>✦ {answers.travelStyle || "Personalized"} pace</span>
